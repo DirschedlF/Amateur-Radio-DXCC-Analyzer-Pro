@@ -171,3 +171,37 @@ export function computeChallengeTimeline(qsos, { band, platform, continent, isAc
   })
   return { worked, confirmed }
 }
+
+/**
+ * DXCC progress timeline events from raw QSOs (caller applies mode/operator filters).
+ * Per entity: earliest QSO date → worked; earliest QSO confirmed on `platform` → confirmed.
+ * Unlike the Challenge, every band counts (incl. 60m and VHF) and deleted entities are kept,
+ * matching the DXCC Worked/Confirmed cards. `band !== 'all'` restricts to that band.
+ * Continent is resolved once per entity from its first QSO seen.
+ * @param opts { band: 'all'|band, platform, continent: 'all'|code, getCont: (id, qso) => string }
+ */
+export function computeDxccTimeline(qsos, { band, platform, continent, getCont }) {
+  const first = new Map()   // id -> { w, c, cont }
+  qsos.forEach(q => {
+    const id = q.DXCC
+    const date = q.QSO_DATE
+    if (!id || !date) return
+    if (band !== 'all') {
+      const b = typeof q.BAND === 'string' ? q.BAND.toLowerCase() : ''
+      if (b !== band) return
+    }
+    let rec = first.get(id)
+    if (!rec) { rec = { w: null, c: null, cont: getCont(id, q) }; first.set(id, rec) }
+    if (!rec.w || date < rec.w) rec.w = date
+    if (matchesPlatform(getConfirmFlags(q), platform) && (!rec.c || date < rec.c)) rec.c = date
+  })
+
+  const worked = []
+  const confirmed = []
+  first.forEach(({ w, c, cont }) => {
+    if (continent !== 'all' && cont !== continent) return
+    worked.push(w)
+    if (c) confirmed.push(c)
+  })
+  return { worked, confirmed }
+}

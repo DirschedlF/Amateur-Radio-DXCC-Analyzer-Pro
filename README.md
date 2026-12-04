@@ -54,7 +54,7 @@ A high-performance, browser-based application for analyzing amateur radio logboo
 - **Band Activity** - Stacked bar chart visualizing DXCC coverage across all HF bands; adds "Not Worked" segment in "All Entities" view
 - **Confirmation Platforms** - Horizontal bar chart comparing LOTW, eQSL, QRZ, and Paper confirmations
 - **Band × Continent Heatmap** - Color-intensity grid revealing gaps in your DXCC coverage
-- **DXCC Progress Over Time** *(NEW in v2.7.0)* - Cumulative area chart showing new DXCC entities worked over time with auto-granularity (monthly/yearly); respects Mode, Operator, Band, and Continent filters; always shows full log history regardless of date filter
+- **DXCC Progress Over Time** *(NEW in v2.7.0)* - Cumulative area chart showing DXCC entities worked and confirmed over time with auto-granularity (monthly/yearly); "confirmed" follows the confirmation-platform filter; respects Mode, Operator, Band, and Continent filters; always shows full log history regardless of date filter
 - **DXCC Challenge Progress Over Time** *(NEW)* - Cumulative worked and confirmed band points over time; follows the confirmation-platform filter (e.g. "LOTW" to compare with LoTW) plus Mode, Operator, Band and Continent; always shows full log history regardless of date filter
 - **Filter-Reactive** - All charts and map update dynamically when filters are applied
 - **Collapsible** - Toggle charts on/off via "Show Charts" button

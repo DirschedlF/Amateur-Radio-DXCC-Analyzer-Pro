@@ -7,6 +7,7 @@ import {
   computeChallengeStats,
   buildCumulativeSeries,
   computeChallengeTimeline,
+  computeDxccTimeline,
 } from './challenge.js'
 
 const ALL_BANDS = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m']
@@ -115,4 +116,32 @@ test('timeline: platform, band and continent filters', () => {
   assert.deepEqual(computeChallengeTimeline(qsos, { ...tlOpts, band: '20m' }).worked, ['20200101'])
   assert.deepEqual(computeChallengeTimeline(qsos, { ...tlOpts, band: '60m' }), { worked: [], confirmed: [] })
   assert.deepEqual(computeChallengeTimeline(qsos, { ...tlOpts, continent: 'NA', getCont }).worked, ['20200202'])
+})
+
+const dxOpts = { band: 'all', platform: 'all', continent: 'all', getCont: () => 'EU' }
+
+test('dxcc timeline: one worked date per entity (any band), confirmed at earliest confirmed QSO', () => {
+  const qsos = [
+    { DXCC: '230', BAND: '2m', QSO_DATE: '20190101' },                         // any band counts for worked
+    { DXCC: '230', BAND: '20m', QSO_DATE: '20200101', LOTW_QSL_RCVD: 'Y' },
+    { DXCC: '230', BAND: '60m', QSO_DATE: '20180505', EQSL_QSL_RCVD: 'Y' },
+    { DXCC: '291', BAND: '40m', QSO_DATE: '20210101' },                        // never confirmed
+    { DXCC: '291', BAND: '40m' },                                              // no date
+  ]
+  const r = computeDxccTimeline(qsos, dxOpts)
+  assert.deepEqual(r.worked.sort(), ['20180505', '20210101'])
+  assert.deepEqual(r.confirmed, ['20180505'])
+  assert.deepEqual(computeDxccTimeline(qsos, { ...dxOpts, platform: 'lotw' }).confirmed, ['20200101'])
+})
+
+test('dxcc timeline: band and continent filters (60m allowed for DXCC)', () => {
+  const qsos = [
+    { DXCC: '230', BAND: '20M', QSO_DATE: '20200101', LOTW_QSL_RCVD: 'Y' },
+    { DXCC: '230', BAND: '60m', QSO_DATE: '20190101' },
+    { DXCC: '291', BAND: '20m', QSO_DATE: '20210101' },
+  ]
+  const getCont = id => (id === '291' ? 'NA' : 'EU')
+  assert.deepEqual(computeDxccTimeline(qsos, { ...dxOpts, band: '60m' }), { worked: ['20190101'], confirmed: [] })
+  assert.deepEqual(computeDxccTimeline(qsos, { ...dxOpts, band: '20m' }).worked.sort(), ['20200101', '20210101'])
+  assert.deepEqual(computeDxccTimeline(qsos, { ...dxOpts, continent: 'NA', getCont }), { worked: ['20210101'], confirmed: [] })
 })

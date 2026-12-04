@@ -382,15 +382,15 @@ Three levels of statistics:
   - Dark theme styling with `.leaflet-container-dark` and `.dxcc-marker-tooltip` classes
   - Print mode support with reduced height
   - Rendered below chart grid, before Progress Over Time chart
-- **DXCC Progress Over Time**: Cumulative AreaChart — new DXCC entities worked over time (v2.7.0)
+- **DXCC Progress Over Time**: Cumulative AreaChart — DXCC entities worked (amber) and confirmed (green) over time (v2.7.0; confirmed series added later)
   - Full-width chart rendered **outside** the 2-column `.chart-section` grid (avoids Chrome `grid-column: span` + `page-break-before` rendering bug)
-  - `type="linear"` (no dots, `dot={false}`) with amber fill gradient
+  - `type="linear"` (no dots, `dot={false}`) with amber (worked) and green (confirmed) fill gradients
+  - Confirmed date per entity = earliest QSO confirmed on the selected platform filter ("All" = any); with band filter only that band counts
   - Auto-granularity: monthly when log spans ≤ 3 years, yearly when span > 3 years
   - Zero-point prepended one period before first QSO so curve always starts at 0
-  - **Filter behaviour**: Respects Mode, Operator, Band, Continent filters
+  - **Filter behaviour**: Respects Mode, Operator, Band, Continent and Confirmation-platform filters
   - **Intentionally ignores the Date Range filter** — always shows full log history so the award journey remains visible regardless of the table's date zoom
-  - Data source: `progressData` useMemo computed directly from `logData.qsos` (not `analyzedData`) to bypass the date pre-filter
-  - `analyzeQSOs()` additionally tracks `firstQso` and `firstConfirmedDate` per entity for this chart
+  - Data source: `progressData` useMemo → `computeDxccTimeline()` + `buildCumulativeSeries()` (in `src/utils/challenge.js`) on `progressQsos` (raw QSOs, not `analyzedData`) to bypass the date pre-filter
   - **Print fix**: `ResponsiveContainer` gets explicit `width={1040}` in print mode (instead of `"100%"`) to bypass ResizeObserver timing — Recharts SVGs have no `viewBox`, so CSS `max-width` alone cannot reliably constrain SVG dimensions before `window.print()` fires
 - **DXCC Challenge Progress Over Time**: Cumulative AreaChart with two series, worked and confirmed band points
   - Rendered directly below DXCC Progress Over Time, same layout/print rules (`.progress-chart-card`, `width={1040}` in print); in Print Report mode it shares the page with the DXCC progress chart (`[data-print-mode="report"] .progress-chart-card + .progress-chart-card { page-break-before: auto }`); in Print Charts mode (300px charts) it gets its own page
@@ -555,7 +555,7 @@ const isConfirmed = (qso) => {
                          # Exports: getCoordinates(), hasSpecificCoordinates(), CONTINENT_FALLBACKS
     challenge.js         # DXCC Challenge band points — pure helpers, no imports
                          # Exports: CHALLENGE_BANDS, getConfirmFlags(), matchesPlatform(),
-                         #          computeChallengeStats(), computeChallengeTimeline(), buildCumulativeSeries()
+                         #          computeChallengeStats(), computeChallengeTimeline(), computeDxccTimeline(), buildCumulativeSeries()
     challenge.test.js    # Unit tests (node --test)
     mostWantedData.js    # Most Wanted DXCC rankings (GDXF data)
                          # Exports: getMostWantedData(), getDXCCPrefix(), getMostWantedRank()

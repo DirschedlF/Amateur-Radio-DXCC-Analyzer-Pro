@@ -4,7 +4,7 @@ import { Cell, BarChart, Bar, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tool
 import { lookupDXCC, getAllActiveDXCC, getWikipediaUrl } from '../utils/dxccEntities'
 import { getMostWantedData, getDXCCPrefix } from '../utils/mostWantedData'
 import { getCoordinates, hasSpecificCoordinates } from '../utils/dxccCoordinates'
-import { CHALLENGE_BANDS, getConfirmFlags, matchesPlatform, buildCumulativeSeries, computeChallengeStats, computeChallengeTimeline } from '../utils/challenge'
+import { CHALLENGE_BANDS, getConfirmFlags, matchesPlatform, buildCumulativeSeries, computeChallengeStats, computeChallengeTimeline, computeDxccTimeline } from '../utils/challenge'
 import DXCCWorldMap from './DXCCWorldMap'
 import initSqlJs from 'sql.js'
 import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url'
@@ -1417,10 +1417,6 @@ function DXCCAnalyzer() {
     })
   }, [analyzedData, missingDXCC, filterStatus, filterContinent, filterBand, filterConfirmation, searchTerm])
 
-  // Cumulative DXCC progress over time (worked entities only)
-  // Computed directly from raw logData.qsos — intentionally ignores the date range filter
-  // so the chart always shows the full history regardless of the table's date filter.
-  // Respects: mode, operator, band, continent filters.
   // Raw QSOs with mode + operator filters (same logic as analyzeQSOs) but NO date filter —
   // shared by both progress charts.
   const progressQsos = useMemo(() => {
@@ -1432,45 +1428,19 @@ function DXCCAnalyzer() {
     return qsos
   }, [logData, filterMode, filterOperator])
 
+  // Cumulative DXCC progress over time (worked + confirmed entities).
+  // Computed from raw QSOs — intentionally ignores the date range filter so the chart always
+  // shows the full history. Respects mode, operator, band, continent and the confirmation
+  // platform (which decides what counts as confirmed).
   const progressData = useMemo(() => {
     if (!progressQsos) return null
-    const qsos = progressQsos
-
-    // Build per-entity earliest QSO date (global + per band) and continent in one pass
-    const entityFirstQso = {}      // dxccId -> YYYYMMDD
-    const entityBandFirstQso = {}  // dxccId -> { band -> YYYYMMDD }
-    const entityCont = {}          // dxccId -> continent string
-
-    qsos.forEach(q => {
-      const dxccId = q.DXCC
-      const qsoDate = q.QSO_DATE
-      if (!dxccId || !qsoDate) return
-
-      if (!entityCont[dxccId]) {
-        entityCont[dxccId] = lookupDXCC(dxccId)?.cont || q.CONT || ''
-      }
-      if (!entityFirstQso[dxccId] || qsoDate < entityFirstQso[dxccId]) {
-        entityFirstQso[dxccId] = qsoDate
-      }
-      const band = q.BAND?.toLowerCase()
-      if (band && BANDS.includes(band)) {
-        if (!entityBandFirstQso[dxccId]) entityBandFirstQso[dxccId] = {}
-        if (!entityBandFirstQso[dxccId][band] || qsoDate < entityBandFirstQso[dxccId][band]) {
-          entityBandFirstQso[dxccId][band] = qsoDate
-        }
-      }
-    })
-
-    // Collect first-worked dates, respecting band + continent filters
-    const dates = Object.keys(entityFirstQso)
-      .filter(id => filterContinent === 'all' || entityCont[id] === filterContinent)
-      .map(id => filterBand !== 'all' ? entityBandFirstQso[id]?.[filterBand] : entityFirstQso[id])
-      .filter(Boolean)
-
-    if (!dates.length) return null
-
-    return buildCumulativeSeries({ worked: dates })
-  }, [progressQsos, filterBand, filterContinent])
+    return buildCumulativeSeries(computeDxccTimeline(progressQsos, {
+      band: filterBand,
+      platform: filterConfirmation,
+      continent: filterContinent,
+      getCont: (id, q) => lookupDXCC(id)?.cont || q.CONT || ''
+    }))
+  }, [progressQsos, filterBand, filterConfirmation, filterContinent])
 
   // Cumulative DXCC Challenge band points over time (worked + confirmed).
   // Like progressData: ignores the date range filter; respects mode, operator, continent, band
@@ -2647,7 +2617,8 @@ function DXCCAnalyzer() {
               <h3 className="text-lg font-semibold mb-1 text-center">DXCC Progress Over Time</h3>
               <p className="text-xs text-gray-400 text-center mb-3">
                 {[
-                  'Cumulative new DXCC entities worked',
+                  'Cumulative DXCC entities (worked / confirmed)',
+                  filterConfirmation !== 'all' && `via ${CONFIRM_FILTER_LABELS[filterConfirmation]}`,
                   filterContinent !== 'all' && `in ${filterContinent}`,
                   filterBand !== 'all' && `on ${filterBand}`
                 ].filter(Boolean).join(' ')}
@@ -2658,6 +2629,10 @@ function DXCCAnalyzer() {
                         <linearGradient id="progressWorked" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="5%" stopColor="#eab308" stopOpacity={0.4} />
                           <stop offset="95%" stopColor="#eab308" stopOpacity={0.05} />
+                        </linearGradient>
+                        <linearGradient id="progressConfirmed" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#22c55e" stopOpacity={0.4} />
+                          <stop offset="95%" stopColor="#22c55e" stopOpacity={0.05} />
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
@@ -2686,17 +2661,26 @@ function DXCCAnalyzer() {
                           }
                           return String(period)
                         }}
-                        formatter={(value) => [value, 'Worked']}
+                        formatter={(value, name) => [value, name === 'confirmed' ? 'Confirmed' : 'Worked']}
                       />
+                      <Legend formatter={(value) => value === 'confirmed' ? 'Confirmed' : 'Worked'} />
                       <Area
                         type="linear"
                         dataKey="worked"
-                        name="Worked"
                         stroke="#eab308"
                         strokeWidth={2}
                         fill="url(#progressWorked)"
                         dot={false}
                         activeDot={{ r: 5, fill: '#eab308' }}
+                      />
+                      <Area
+                        type="linear"
+                        dataKey="confirmed"
+                        stroke="#22c55e"
+                        strokeWidth={2}
+                        fill="url(#progressConfirmed)"
+                        dot={false}
+                        activeDot={{ r: 5, fill: '#22c55e' }}
                       />
                     </AreaChart>
                   </ResponsiveContainer>
