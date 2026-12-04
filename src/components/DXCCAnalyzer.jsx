@@ -4,7 +4,7 @@ import { Cell, BarChart, Bar, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tool
 import { lookupDXCC, getAllActiveDXCC, getWikipediaUrl } from '../utils/dxccEntities'
 import { getMostWantedData, getDXCCPrefix } from '../utils/mostWantedData'
 import { getCoordinates, hasSpecificCoordinates } from '../utils/dxccCoordinates'
-import { getConfirmFlags, matchesPlatform, buildCumulativeSeries } from '../utils/challenge'
+import { CHALLENGE_BANDS, getConfirmFlags, matchesPlatform, buildCumulativeSeries, computeChallengeStats } from '../utils/challenge'
 import DXCCWorldMap from './DXCCWorldMap'
 import initSqlJs from 'sql.js'
 import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url'
@@ -17,6 +17,19 @@ import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url'
  * Single-file component for analyzing ADIF amateur radio logbooks.
  * Tracks DXCC entities across multiple bands with confirmation status.
  */
+// Current DXCC entity? Unknown IDs (e.g. 0 = maritime mobile) and deleted entities are not.
+// Used for DXCC Challenge band points, which only count current entities.
+const isActiveEntity = (id) => {
+  const e = lookupDXCC(id)
+  return !!e && !e.deleted
+}
+
+// Global search: country name, DXCC ID, or callsign prefix (term already lower-cased)
+const matchesSearch = (id, data, term) =>
+  data.country.toLowerCase().includes(term) ||
+  id.includes(term) ||
+  (data.prefix && data.prefix.toLowerCase().includes(term))
+
 function DXCCAnalyzer() {
   const [logData, setLogData] = useState(null)
   const [fileName, setFileName] = useState('')
@@ -982,11 +995,7 @@ function DXCCAnalyzer() {
     // Apply search filter (country name, DXCC ID, or prefix)
     if (searchTerm) {
       const term = searchTerm.toLowerCase()
-      entries = entries.filter(([id, data]) =>
-        data.country.toLowerCase().includes(term) ||
-        id.includes(term) ||
-        (data.prefix && data.prefix.toLowerCase().includes(term))
-      )
+      entries = entries.filter(([id, data]) => matchesSearch(id, data, term))
     }
 
     // Apply continent filter
@@ -1096,6 +1105,27 @@ function DXCCAnalyzer() {
       percentage: worked > 0 ? ((confirmed / worked) * 100).toFixed(1) : 0
     }
   }, [filteredData, filterBand, filterConfirmation, stats, analyzedData, hasActiveFilters])
+
+  // DXCC Challenge band points (LoTW rules: current entities x 10 bands, no 60m).
+  // Pre-analysis filters (mode/operator/date/SNR) apply via analyzedData; search, continent,
+  // band and confirmation platform apply here. The status filter is deliberately ignored.
+  const challengeStats = useMemo(() => {
+    if (!analyzedData) return null
+    let entries = Object.entries(analyzedData)
+    if (searchTerm) {
+      const term = searchTerm.toLowerCase()
+      entries = entries.filter(([id, data]) => matchesSearch(id, data, term))
+    }
+    if (filterContinent !== 'all') {
+      entries = entries.filter(([, data]) => data.cont === filterContinent)
+    }
+    return computeChallengeStats(entries, {
+      band: filterBand,
+      platform: filterConfirmation,
+      isActive: isActiveEntity,
+      activeCount: getAllActiveDXCC().length
+    })
+  }, [analyzedData, searchTerm, filterContinent, filterBand, filterConfirmation])
 
   // Chart data aggregation (only for entities with actual QSOs)
   const chartData = useMemo(() => {
@@ -2339,7 +2369,7 @@ function DXCCAnalyzer() {
       {logData && (
         <>
           {/* Statistics */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
+          <div className="grid grid-cols-2 md:grid-cols-6 gap-4 mb-4">
             <div className="bg-gray-800 rounded-lg p-4">
               <div className="text-gray-400 text-sm mb-1">Total QSOs</div>
               <div className="text-3xl font-bold">
@@ -2387,6 +2417,47 @@ function DXCCAnalyzer() {
                 <div className="text-gray-500 text-xs mt-1 print:hidden">overall {unfilteredStats.percentage}%</div>
               )}
             </div>
+            {challengeStats && (
+              <div className="bg-gray-800 rounded-lg p-4 relative group">
+                <div className="text-gray-400 text-sm mb-1">
+                  DXCC Challenge
+                  {filterConfirmation !== 'all' && (
+                    <span className="text-gray-500 text-xs"> ({CONFIRM_FILTER_LABELS[filterConfirmation]})</span>
+                  )}
+                </div>
+                <div className="text-3xl font-bold">
+                  <span className="text-green-500">{challengeStats.confirmed.toLocaleString('en-US')}</span>
+                  <span className="text-lg text-gray-500 whitespace-nowrap"> / <span className="text-yellow-500">{challengeStats.worked.toLocaleString('en-US')}</span></span>
+                </div>
+                <div className="text-gray-500 text-xs mt-1">
+                  {challengeStats.relevant
+                    ? `of ${challengeStats.max.toLocaleString('en-US')} max`
+                    : `${filterBand} not Challenge-relevant`}
+                </div>
+                {challengeStats.relevant && (
+                  <div className="hidden group-hover:block print:hidden absolute right-0 top-full mt-1 z-20 bg-gray-900 border border-gray-700 rounded-lg p-2 text-xs shadow-lg">
+                    <table>
+                      <thead>
+                        <tr className="text-gray-400">
+                          <th className="px-2 text-left">Band</th>
+                          <th className="px-2 text-right">Confirmed</th>
+                          <th className="px-2 text-right">Worked</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {CHALLENGE_BANDS.filter(b => challengeStats.perBand[b]).map(b => (
+                          <tr key={b}>
+                            <td className="px-2">{b}</td>
+                            <td className="px-2 text-right text-green-500">{challengeStats.perBand[b].confirmed}</td>
+                            <td className="px-2 text-right text-yellow-500">{challengeStats.perBand[b].worked}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Charts Toggle */}
