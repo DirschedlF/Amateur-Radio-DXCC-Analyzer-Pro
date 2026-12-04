@@ -4,7 +4,7 @@ import { Cell, BarChart, Bar, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tool
 import { lookupDXCC, getAllActiveDXCC, getWikipediaUrl } from '../utils/dxccEntities'
 import { getMostWantedData, getDXCCPrefix } from '../utils/mostWantedData'
 import { getCoordinates, hasSpecificCoordinates } from '../utils/dxccCoordinates'
-import { getConfirmFlags, matchesPlatform } from '../utils/challenge'
+import { getConfirmFlags, matchesPlatform, buildCumulativeSeries } from '../utils/challenge'
 import DXCCWorldMap from './DXCCWorldMap'
 import initSqlJs from 'sql.js'
 import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url'
@@ -1433,57 +1433,7 @@ function DXCCAnalyzer() {
 
     if (!dates.length) return null
 
-    // Bucket by month (YYYYMM)
-    const workedByMonth = {}
-    dates.forEach(d => {
-      const m = d.slice(0, 6)
-      workedByMonth[m] = (workedByMonth[m] || 0) + 1
-    })
-
-    const allMonths = Object.keys(workedByMonth).sort()
-
-    const firstMonth = allMonths[0]
-    const lastMonth = allMonths[allMonths.length - 1]
-    const firstYear = parseInt(firstMonth.slice(0, 4))
-    const lastYear = parseInt(lastMonth.slice(0, 4))
-
-    // Switch to yearly aggregation when log spans more than 3 years
-    if (lastYear - firstYear + 1 > 3) {
-      const workedByYear = {}
-      Object.entries(workedByMonth).forEach(([m, n]) => {
-        const y = m.slice(0, 4)
-        workedByYear[y] = (workedByYear[y] || 0) + n
-      })
-      // Fill ALL years from firstYear to lastYear (no gaps)
-      let cumWorked = 0
-      const result = [{ period: String(firstYear - 1), worked: 0, label: String(firstYear - 1) }]
-      for (let y = firstYear; y <= lastYear; y++) {
-        cumWorked += workedByYear[String(y)] || 0
-        result.push({ period: String(y), worked: cumWorked, label: String(y) })
-      }
-      return result
-    } else {
-      // Monthly: fill ALL months from firstMonth to lastMonth (no gaps)
-      const MO = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
-      const moLabel = (yr, mo) => `${MO[mo - 1]} '${String(yr).slice(2)}`
-      const firstMo = parseInt(firstMonth.slice(4, 6))
-      const prevMo = firstMo === 1 ? 12 : firstMo - 1
-      const prevYear = firstMo === 1 ? firstYear - 1 : firstYear
-      const zeroPoint = { period: `${prevYear}-${String(prevMo).padStart(2, '0')}`, worked: 0, label: moLabel(prevYear, prevMo) }
-      const result = [zeroPoint]
-      let cumWorked = 0
-      let y = firstYear
-      let m = firstMo
-      const endY = parseInt(lastMonth.slice(0, 4))
-      const endM = parseInt(lastMonth.slice(4, 6))
-      while (y < endY || (y === endY && m <= endM)) {
-        const key = `${y}${String(m).padStart(2, '0')}`
-        cumWorked += workedByMonth[key] || 0
-        result.push({ period: `${y}-${String(m).padStart(2, '0')}`, worked: cumWorked, label: moLabel(y, m) })
-        if (++m > 12) { m = 1; y++ }
-      }
-      return result
-    }
+    return buildCumulativeSeries({ worked: dates })
   }, [logData, filterMode, filterOperator, filterBand, filterContinent])
 
   // Reset all filters

@@ -5,6 +5,7 @@ import {
   getConfirmFlags,
   matchesPlatform,
   computeChallengeStats,
+  buildCumulativeSeries,
 } from './challenge.js'
 
 const ALL_BANDS = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m']
@@ -69,4 +70,22 @@ test('computeChallengeStats: band filter and 60m', () => {
   assert.deepEqual([b20.worked, b20.confirmed, b20.max, b20.relevant], [1, 1, 340, true])
   const b60 = computeChallengeStats(entries, { ...opts, band: '60m' })
   assert.deepEqual([b60.worked, b60.max, b60.relevant], [0, 0, false])
+})
+
+test('buildCumulativeSeries monthly with zero-point and gap fill', () => {
+  const r = buildCumulativeSeries({ worked: ['20240115', '20240320'], confirmed: ['20240301'] })
+  assert.deepEqual(r.map(x => x.period), ['2023-12', '2024-01', '2024-02', '2024-03'])
+  assert.deepEqual(r.map(x => x.worked), [0, 1, 1, 2])
+  assert.deepEqual(r.map(x => x.confirmed), [0, 0, 0, 1])
+  assert.equal(r[0].label, "Dec '23")
+})
+
+test('buildCumulativeSeries switches to yearly above 3 years', () => {
+  const r = buildCumulativeSeries({ worked: ['20180101', '20220601'] })
+  assert.deepEqual(r.map(x => x.period), ['2017', '2018', '2019', '2020', '2021', '2022'])
+  assert.deepEqual(r.map(x => x.worked), [0, 1, 1, 1, 1, 2])
+})
+
+test('buildCumulativeSeries returns null when empty', () => {
+  assert.equal(buildCumulativeSeries({ worked: [], confirmed: [] }), null)
 })

@@ -65,3 +65,74 @@ export function computeChallengeStats(entries, { band, platform, isActive, activ
   bands.forEach(b => { worked += perBand[b].worked; confirmed += perBand[b].confirmed })
   return { worked, confirmed, max: activeCount * bands.length, relevant: true, perBand }
 }
+
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/**
+ * Cumulative time series for progress charts.
+ * @param seriesDates  { [key]: string[] } — YYYYMMDD dates, one per counted event
+ * @returns Array<{ period, label, [key]: cumulative count }> or null when all series are empty.
+ * Granularity: yearly when the span covers more than 3 calendar years, else monthly.
+ * Gaps are filled and a zero-point is prepended one period before the first event.
+ */
+export function buildCumulativeSeries(seriesDates) {
+  const keys = Object.keys(seriesDates)
+  const byMonth = {}            // key -> { YYYYMM: count }
+  const months = new Set()
+  keys.forEach(k => {
+    byMonth[k] = {}
+    ;(seriesDates[k] || []).forEach(d => {
+      const m = d.slice(0, 6)
+      byMonth[k][m] = (byMonth[k][m] || 0) + 1
+      months.add(m)
+    })
+  })
+  if (!months.size) return null
+
+  const sorted = [...months].sort()
+  const firstYear = parseInt(sorted[0].slice(0, 4), 10)
+  const firstMo = parseInt(sorted[0].slice(4, 6), 10)
+  const lastYear = parseInt(sorted[sorted.length - 1].slice(0, 4), 10)
+  const lastMo = parseInt(sorted[sorted.length - 1].slice(4, 6), 10)
+
+  const zeroRow = (period, label) => {
+    const row = { period, label }
+    keys.forEach(k => { row[k] = 0 })
+    return row
+  }
+  const cum = {}
+  keys.forEach(k => { cum[k] = 0 })
+
+  if (lastYear - firstYear + 1 > 3) {
+    const byYear = {}
+    keys.forEach(k => {
+      byYear[k] = {}
+      Object.entries(byMonth[k]).forEach(([m, n]) => {
+        const y = m.slice(0, 4)
+        byYear[k][y] = (byYear[k][y] || 0) + n
+      })
+    })
+    const result = [zeroRow(String(firstYear - 1), String(firstYear - 1))]
+    for (let y = firstYear; y <= lastYear; y++) {
+      const row = { period: String(y), label: String(y) }
+      keys.forEach(k => { cum[k] += byYear[k][String(y)] || 0; row[k] = cum[k] })
+      result.push(row)
+    }
+    return result
+  }
+
+  const moLabel = (yr, mo) => `${MONTHS_SHORT[mo - 1]} '${String(yr).slice(2)}`
+  const prevMo = firstMo === 1 ? 12 : firstMo - 1
+  const prevYear = firstMo === 1 ? firstYear - 1 : firstYear
+  const result = [zeroRow(`${prevYear}-${String(prevMo).padStart(2, '0')}`, moLabel(prevYear, prevMo))]
+  let y = firstYear
+  let m = firstMo
+  while (y < lastYear || (y === lastYear && m <= lastMo)) {
+    const mm = String(m).padStart(2, '0')
+    const row = { period: `${y}-${mm}`, label: moLabel(y, m) }
+    keys.forEach(k => { cum[k] += byMonth[k][`${y}${mm}`] || 0; row[k] = cum[k] })
+    result.push(row)
+    if (++m > 12) { m = 1; y++ }
+  }
+  return result
+}
