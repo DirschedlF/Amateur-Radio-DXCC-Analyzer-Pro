@@ -136,3 +136,38 @@ export function buildCumulativeSeries(seriesDates) {
   }
   return result
 }
+
+/**
+ * Challenge timeline events from raw QSOs (caller applies mode/operator filters).
+ * One worked date (earliest QSO) and one confirmed date (earliest QSO confirmed on `platform`)
+ * per (active entity, Challenge band). Output feeds buildCumulativeSeries() directly.
+ * @param opts { band: 'all'|band, platform, continent: 'all'|code,
+ *               isActive: id => boolean, getCont: (id, qso) => string }
+ */
+export function computeChallengeTimeline(qsos, { band, platform, continent, isActive, getCont }) {
+  const first = new Map()   // `${id}|${band}` -> { w, c }
+  qsos.forEach(q => {
+    const id = q.DXCC
+    const date = q.QSO_DATE
+    if (!id || !date) return
+    const b = typeof q.BAND === 'string' ? q.BAND.toLowerCase() : ''
+    if (!CHALLENGE_BANDS.includes(b)) return
+    if (band !== 'all' && b !== band) return
+    if (!isActive(id)) return
+    if (continent !== 'all' && getCont(id, q) !== continent) return
+
+    const key = `${id}|${b}`
+    let rec = first.get(key)
+    if (!rec) { rec = { w: null, c: null }; first.set(key, rec) }
+    if (!rec.w || date < rec.w) rec.w = date
+    if (matchesPlatform(getConfirmFlags(q), platform) && (!rec.c || date < rec.c)) rec.c = date
+  })
+
+  const worked = []
+  const confirmed = []
+  first.forEach(({ w, c }) => {
+    worked.push(w)
+    if (c) confirmed.push(c)
+  })
+  return { worked, confirmed }
+}

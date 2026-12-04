@@ -6,6 +6,7 @@ import {
   matchesPlatform,
   computeChallengeStats,
   buildCumulativeSeries,
+  computeChallengeTimeline,
 } from './challenge.js'
 
 const ALL_BANDS = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m']
@@ -88,4 +89,30 @@ test('buildCumulativeSeries switches to yearly above 3 years', () => {
 
 test('buildCumulativeSeries returns null when empty', () => {
   assert.equal(buildCumulativeSeries({ worked: [], confirmed: [] }), null)
+})
+
+const tlOpts = { band: 'all', platform: 'all', continent: 'all', isActive: id => id !== '0', getCont: () => 'EU' }
+
+test('timeline: one worked point per entity-band at earliest date, confirmed at earliest confirmed QSO', () => {
+  const qsos = [
+    { DXCC: '230', BAND: '20m', QSO_DATE: '20200101' },
+    { DXCC: '230', BAND: '20M', QSO_DATE: '20210505', LOTW_QSL_RCVD: 'Y' },
+    { DXCC: '230', BAND: '20m', QSO_DATE: '20220101', LOTW_QSL_RCVD: 'Y' },
+    { DXCC: '230', BAND: '60m', QSO_DATE: '20200101', LOTW_QSL_RCVD: 'Y' },
+    { DXCC: '0', BAND: '20m', QSO_DATE: '20200101' },
+    { DXCC: '230', BAND: '40m' },                       // no date
+  ]
+  assert.deepEqual(computeChallengeTimeline(qsos, tlOpts), { worked: ['20200101'], confirmed: ['20210505'] })
+})
+
+test('timeline: platform, band and continent filters', () => {
+  const qsos = [
+    { DXCC: '230', BAND: '20m', QSO_DATE: '20200101', EQSL_QSL_RCVD: 'Y' },
+    { DXCC: '291', BAND: '40m', QSO_DATE: '20200202', LOTW_QSL_RCVD: 'Y' },
+  ]
+  const getCont = id => (id === '291' ? 'NA' : 'EU')
+  assert.deepEqual(computeChallengeTimeline(qsos, { ...tlOpts, platform: 'lotw' }).confirmed, ['20200202'])
+  assert.deepEqual(computeChallengeTimeline(qsos, { ...tlOpts, band: '20m' }).worked, ['20200101'])
+  assert.deepEqual(computeChallengeTimeline(qsos, { ...tlOpts, band: '60m' }), { worked: [], confirmed: [] })
+  assert.deepEqual(computeChallengeTimeline(qsos, { ...tlOpts, continent: 'NA', getCont }).worked, ['20200202'])
 })
