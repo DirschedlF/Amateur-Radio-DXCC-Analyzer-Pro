@@ -1,0 +1,72 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  CHALLENGE_BANDS,
+  getConfirmFlags,
+  matchesPlatform,
+  computeChallengeStats,
+} from './challenge.js'
+
+const ALL_BANDS = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m']
+const NO_CONF = { lotw: false, eqsl: false, qsl: false, qrz: false }
+
+// Build an analyzedData-like entity: band statuses + per-band confirmation flags
+const entity = (bands = {}, confs = {}) => {
+  const e = { bands: {}, bandConfirmations: {} }
+  ALL_BANDS.forEach(b => {
+    e.bands[b] = bands[b] ?? null
+    e.bandConfirmations[b] = { ...NO_CONF, ...(confs[b] || {}) }
+  })
+  return e
+}
+
+test('CHALLENGE_BANDS excludes 60m and has 10 bands', () => {
+  assert.equal(CHALLENGE_BANDS.length, 10)
+  assert.ok(!CHALLENGE_BANDS.includes('60m'))
+})
+
+test('getConfirmFlags: Y/V count, upload status ignored', () => {
+  assert.deepEqual(getConfirmFlags({ LOTW_QSL_RCVD: 'v', QRZCOM_QSO_UPLOAD_STATUS: 'Y' }),
+    { lotw: true, eqsl: false, qsl: false, qrz: false })
+  assert.equal(getConfirmFlags({ QRZCOM_QSO_DOWNLOAD_STATUS: 'Y' }).qrz, true)
+  assert.equal(getConfirmFlags({ LOTW_QSL_RCVD: 'R' }).lotw, false)
+})
+
+test('matchesPlatform: all / single / lotwqsl', () => {
+  const r = { lotw: false, eqsl: true, qsl: false, qrz: false }
+  assert.equal(matchesPlatform(r, 'all'), true)
+  assert.equal(matchesPlatform(r, 'lotw'), false)
+  assert.equal(matchesPlatform({ ...r, eqsl: false, qsl: true }, 'lotwqsl'), true)
+  assert.equal(matchesPlatform(undefined, 'all'), false)
+})
+
+test('computeChallengeStats counts entity-band points, skips 60m, deleted and unknown ids', () => {
+  const entries = [
+    ['291', entity({ '20m': 'C', '40m': 'W', '60m': 'C' }, { '20m': { lotw: true }, '60m': { lotw: true } })],
+    ['0', entity({ '20m': 'W' })],                                // /MM — not an entity
+    ['999', entity({ '20m': 'C' }, { '20m': { lotw: true } })],   // deleted
+  ]
+  const isActive = id => id === '291'
+  const s = computeChallengeStats(entries, { band: 'all', platform: 'all', isActive, activeCount: 340 })
+  assert.equal(s.worked, 2)
+  assert.equal(s.confirmed, 1)
+  assert.equal(s.max, 3400)
+  assert.deepEqual(s.perBand['20m'], { worked: 1, confirmed: 1 })
+  assert.equal(s.perBand['60m'], undefined)
+})
+
+test('computeChallengeStats: platform decides confirmed', () => {
+  const entries = [['291', entity({ '20m': 'C' }, { '20m': { eqsl: true } })]]
+  const s = computeChallengeStats(entries, { band: 'all', platform: 'lotw', isActive: () => true, activeCount: 340 })
+  assert.equal(s.worked, 1)
+  assert.equal(s.confirmed, 0)
+})
+
+test('computeChallengeStats: band filter and 60m', () => {
+  const entries = [['291', entity({ '20m': 'C', '40m': 'W' }, { '20m': { lotw: true } })]]
+  const opts = { platform: 'all', isActive: () => true, activeCount: 340 }
+  const b20 = computeChallengeStats(entries, { ...opts, band: '20m' })
+  assert.deepEqual([b20.worked, b20.confirmed, b20.max, b20.relevant], [1, 1, 340, true])
+  const b60 = computeChallengeStats(entries, { ...opts, band: '60m' })
+  assert.deepEqual([b60.worked, b60.max, b60.relevant], [0, 0, false])
+})

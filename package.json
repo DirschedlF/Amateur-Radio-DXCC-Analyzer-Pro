@@ -9,6 +9,7 @@
     "build": "vite build",
     "build:standalone": "cross-env BUILD_MODE=singlefile vite build",
     "preview": "vite preview",
+    "test": "node --test \"src/**/*.test.js\"",
     "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0"
   },
   "dependencies": {

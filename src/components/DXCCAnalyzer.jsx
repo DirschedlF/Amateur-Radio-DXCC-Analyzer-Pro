@@ -4,6 +4,7 @@ import { Cell, BarChart, Bar, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tool
 import { lookupDXCC, getAllActiveDXCC, getWikipediaUrl } from '../utils/dxccEntities'
 import { getMostWantedData, getDXCCPrefix } from '../utils/mostWantedData'
 import { getCoordinates, hasSpecificCoordinates } from '../utils/dxccCoordinates'
+import { getConfirmFlags, matchesPlatform } from '../utils/challenge'
 import DXCCWorldMap from './DXCCWorldMap'
 import initSqlJs from 'sql.js'
 import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url'
@@ -58,8 +59,7 @@ function DXCCAnalyzer() {
 
   // Does a confirmation record satisfy the platform filter? `rec` is the entity `data`
   // object or a `data.bandConfirmations[band]` object; both carry lotw/eqsl/qrz/qsl booleans.
-  const confirmMatches = (rec, platform) =>
-    platform === 'lotwqsl' ? !!(rec && (rec.lotw || rec.qsl)) : !!(rec && rec[platform])
+  const confirmMatches = (rec, platform) => matchesPlatform(rec, platform)
 
 
   const loadColumnVisibility = () => {
@@ -674,12 +674,7 @@ function DXCCAnalyzer() {
 
       // Track confirmation platforms and count confirmed QSOs per platform
       // ADIF standard: Y = Yes (confirmed), V = Verified (confirmed) - both count as confirmed
-      const isLotw = ['Y', 'V'].includes(qso.LOTW_QSL_RCVD?.toUpperCase())
-      const isEqsl = ['Y', 'V'].includes(qso.EQSL_QSL_RCVD?.toUpperCase())
-      const isQsl = ['Y', 'V'].includes(qso.QSL_RCVD?.toUpperCase())
-      const isQrz = ['QRZCOM_QSL_RCVD', 'QRZ_QSL_RCVD', 'QRZCOM_QSO_DOWNLOAD_STATUS'].some(
-        f => ['Y', 'V'].includes(qso[f]?.toUpperCase())
-      )
+      const { lotw: isLotw, eqsl: isEqsl, qsl: isQsl, qrz: isQrz } = getConfirmFlags(qso)
       // Note: QRZCOM_QSO_UPLOAD_STATUS is excluded - it means "uploaded to QRZ", not "confirmed"
 
       if (isLotw) { dxccData[dxccId].lotw = true; dxccData[dxccId].platformQsos.lotw++ }
