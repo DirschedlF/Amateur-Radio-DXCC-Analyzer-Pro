@@ -4,7 +4,7 @@ import { Cell, BarChart, Bar, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tool
 import { lookupDXCC, getAllActiveDXCC, getWikipediaUrl } from '../utils/dxccEntities'
 import { getMostWantedData, getDXCCPrefix } from '../utils/mostWantedData'
 import { getCoordinates, hasSpecificCoordinates } from '../utils/dxccCoordinates'
-import { CHALLENGE_BANDS, getConfirmFlags, matchesPlatform, buildCumulativeSeries, computeChallengeStats } from '../utils/challenge'
+import { CHALLENGE_BANDS, getConfirmFlags, matchesPlatform, buildCumulativeSeries, computeChallengeStats, computeChallengeTimeline } from '../utils/challenge'
 import DXCCWorldMap from './DXCCWorldMap'
 import initSqlJs from 'sql.js'
 import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url'
@@ -1421,14 +1421,20 @@ function DXCCAnalyzer() {
   // Computed directly from raw logData.qsos — intentionally ignores the date range filter
   // so the chart always shows the full history regardless of the table's date filter.
   // Respects: mode, operator, band, continent filters.
-  const progressData = useMemo(() => {
+  // Raw QSOs with mode + operator filters (same logic as analyzeQSOs) but NO date filter —
+  // shared by both progress charts.
+  const progressQsos = useMemo(() => {
     if (!logData?.qsos?.length) return null
-
-    // Apply mode + operator filters (same logic as analyzeQSOs) but NO date filter
     let qsos = filterMode === 'all' ? logData.qsos : logData.qsos.filter(q => categorizeMode(q.MODE) === filterMode)
     if (filterOperator !== 'all') {
       qsos = qsos.filter(q => (q.STATION_CALLSIGN || q.OPERATOR || '').toUpperCase() === filterOperator)
     }
+    return qsos
+  }, [logData, filterMode, filterOperator])
+
+  const progressData = useMemo(() => {
+    if (!progressQsos) return null
+    const qsos = progressQsos
 
     // Build per-entity earliest QSO date (global + per band) and continent in one pass
     const entityFirstQso = {}      // dxccId -> YYYYMMDD
@@ -1464,7 +1470,21 @@ function DXCCAnalyzer() {
     if (!dates.length) return null
 
     return buildCumulativeSeries({ worked: dates })
-  }, [logData, filterMode, filterOperator, filterBand, filterContinent])
+  }, [progressQsos, filterBand, filterContinent])
+
+  // Cumulative DXCC Challenge band points over time (worked + confirmed).
+  // Like progressData: ignores the date range filter; respects mode, operator, continent, band
+  // and the confirmation platform (which decides what counts as a confirmed point).
+  const challengeProgressData = useMemo(() => {
+    if (!progressQsos) return null
+    return buildCumulativeSeries(computeChallengeTimeline(progressQsos, {
+      band: filterBand,
+      platform: filterConfirmation,
+      continent: filterContinent,
+      isActive: isActiveEntity,
+      getCont: (id, q) => lookupDXCC(id)?.cont || q.CONT || ''
+    }))
+  }, [progressQsos, filterBand, filterConfirmation, filterContinent])
 
   // Reset all filters
   const resetAllFilters = () => {
@@ -2680,6 +2700,66 @@ function DXCCAnalyzer() {
                       />
                     </AreaChart>
                   </ResponsiveContainer>
+            </div>
+          )}
+
+          {/* DXCC Challenge Progress Over Time — same layout rules as the DXCC progress chart */}
+          {showCharts && challengeProgressData && filterStatus !== 'notworked' && (
+            <div className={`progress-chart-card bg-gray-800 rounded-lg p-4 mb-6 ${printMode === 'none' ? 'print:hidden' : ''}`}>
+              <h3 className="text-lg font-semibold mb-1 text-center">DXCC Challenge Progress Over Time</h3>
+              <p className="text-xs text-gray-400 text-center mb-3">
+                {[
+                  'Cumulative band points (worked / confirmed)',
+                  filterConfirmation !== 'all' && `via ${CONFIRM_FILTER_LABELS[filterConfirmation]}`,
+                  filterContinent !== 'all' && `in ${filterContinent}`,
+                  filterBand !== 'all' && `on ${filterBand}`
+                ].filter(Boolean).join(' ')}
+              </p>
+              <ResponsiveContainer width={printMode !== 'none' ? 1040 : '100%'} height={printMode === 'report' ? 195 : 300}>
+                <AreaChart data={challengeProgressData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+                  <defs>
+                    <linearGradient id="challengeWorked" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#eab308" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#eab308" stopOpacity={0.05} />
+                    </linearGradient>
+                    <linearGradient id="challengeConfirmed" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#22c55e" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#22c55e" stopOpacity={0.05} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                  <XAxis
+                    dataKey="period"
+                    tick={{ fill: '#9ca3af', fontSize: printMode !== 'none' ? 9 : 12 }}
+                    interval={Math.max(0, Math.ceil(challengeProgressData.length / 12) - 1)}
+                    tickFormatter={(period) => challengeProgressData.find(d => d.period === period)?.label ?? period}
+                  />
+                  <YAxis
+                    tick={{ fill: '#9ca3af', fontSize: printMode !== 'none' ? 9 : 12 }}
+                    allowDecimals={false}
+                    domain={[0, 'auto']}
+                    width={printMode !== 'none' ? 35 : 50}
+                  />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#1f2937', border: 'none', borderRadius: '8px', color: '#fff' }}
+                    labelStyle={{ color: '#f3f4f6', fontWeight: 'bold', marginBottom: '4px' }}
+                    itemStyle={{ color: '#d1d5db' }}
+                    cursor={{ stroke: 'rgba(255,255,255,0.15)', strokeWidth: 1 }}
+                    labelFormatter={(period) => {
+                      if (typeof period === 'string' && period.includes('-')) {
+                        const [yr, mo] = period.split('-')
+                        const months = ['January','February','March','April','May','June','July','August','September','October','November','December']
+                        return `${months[parseInt(mo) - 1]} ${yr}`
+                      }
+                      return String(period)
+                    }}
+                    formatter={(value, name) => [value, name === 'confirmed' ? 'Confirmed' : 'Worked']}
+                  />
+                  <Legend formatter={(value) => value === 'confirmed' ? 'Confirmed' : 'Worked'} />
+                  <Area type="linear" dataKey="worked" stroke="#eab308" strokeWidth={2} fill="url(#challengeWorked)" dot={false} activeDot={{ r: 5, fill: '#eab308' }} />
+                  <Area type="linear" dataKey="confirmed" stroke="#22c55e" strokeWidth={2} fill="url(#challengeConfirmed)" dot={false} activeDot={{ r: 5, fill: '#22c55e' }} />
+                </AreaChart>
+              </ResponsiveContainer>
             </div>
           )}
 

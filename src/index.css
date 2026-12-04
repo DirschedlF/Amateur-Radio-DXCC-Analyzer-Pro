@@ -217,6 +217,10 @@ body {
   [data-print-mode] .progress-chart-card {
     page-break-before: always;
   }
+  /* DXCC Challenge progress follows the DXCC progress chart on the same page */
+  [data-print-mode] .progress-chart-card + .progress-chart-card {
+    page-break-before: auto;
+  }
 
   /* Chart card styling for print */
   [data-print-mode] .chart-section > div {

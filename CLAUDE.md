@@ -45,6 +45,13 @@ npm run preview
 ```bash
 npm run lint
 ```
+Note: `npm run lint` currently reports ~56 pre-existing problems; new code must not add any.
+
+### Unit Tests
+```bash
+npm test
+```
+Runs Node's built-in test runner (`node --test`) on `src/**/*.test.js` — no extra dependency. Covers the pure helpers in `src/utils/challenge.js`.
 
 ### Build Standalone HTML (single self-contained file)
 ```bash
@@ -58,7 +65,7 @@ Used for the GitHub Release asset (`DXCC-Analyzer-Pro-vX.X.X-standalone.html`).
 ## Core Architecture
 
 ### Single-File Component Design
-The application is architected as a **Single-File-Component** for maximum portability. The main component (`DXCCAnalyzer.jsx`, ~2200 lines) contains:
+The application is architected as a **Single-File-Component** for maximum portability. The main component (`DXCCAnalyzer.jsx`, ~3400 lines) contains:
 
 1. **ADIF Parser Module** - Regex-based extraction of ADIF tags
 2. **SQLite Parser Module** - Log4OM (`.SQLite`) and HRD (`.hrdsql`) database reader via sql.js WASM (auto-detected by table names)
@@ -310,12 +317,17 @@ Three levels of statistics:
 
 ## UI/UX Requirements
 
-### Dashboard Statistics (5 cards)
+### Dashboard Statistics (6 cards)
 - Total QSOs
 - DXCC Worked (unique entities with at least one QSO)
 - DXCC Confirmed (unique entities with at least one confirmed QSO)
 - DXCC Missing (active entities not yet worked, filter-aware)
 - Confirmation Rate (percentage)
+- **DXCC Challenge** — band points counted like LoTW: one point per (current entity, band), 10 bands 160m–6m **without 60m**, deleted entities and unknown IDs (e.g. DXCC 0) excluded; max = active entities × 10 (3,400)
+  - Shows `confirmed / worked` points and "of N max"; hover panel lists confirmed/worked per band
+  - **Confirmed = confirmed on the selected platform filter** ("All" = any platform, "LOTW" = compare with LoTW, "LOTW + QSL" = ARRL-accepted)
+  - Filters: Mode, Operator, Date, SNR (via `analyzedData`), Search, Continent, Band, Platform apply; **Status filter is ignored**; band filter 60m → 0 points with "not Challenge-relevant" hint
+  - Data source: `challengeStats` useMemo → `computeChallengeStats()` in `src/utils/challenge.js`
 - "of X total" comparison shows absolute unfiltered totals when filters narrow results
 
 ### File Info & Reload
@@ -380,6 +392,12 @@ Three levels of statistics:
   - Data source: `progressData` useMemo computed directly from `logData.qsos` (not `analyzedData`) to bypass the date pre-filter
   - `analyzeQSOs()` additionally tracks `firstQso` and `firstConfirmedDate` per entity for this chart
   - **Print fix**: `ResponsiveContainer` gets explicit `width={1040}` in print mode (instead of `"100%"`) to bypass ResizeObserver timing — Recharts SVGs have no `viewBox`, so CSS `max-width` alone cannot reliably constrain SVG dimensions before `window.print()` fires
+- **DXCC Challenge Progress Over Time**: Cumulative AreaChart with two series, worked and confirmed band points
+  - Rendered directly below DXCC Progress Over Time, same layout/print rules (`.progress-chart-card`, `width={1040}` in print); in print it shares the page with the DXCC progress chart (`.progress-chart-card + .progress-chart-card { page-break-before: auto }`)
+  - Same as DXCC progress: X axis = QSO date, ignores the Date Range filter; respects Mode, Operator, Continent, Band — plus the confirmation platform
+  - Confirmed point date = earliest QSO on that entity/band confirmed on the selected platform (confirmation receipt dates are not parsed)
+  - Hidden for "Not Worked" view and when band filter is 60m
+  - Data source: `challengeProgressData` useMemo → `computeChallengeTimeline()` + `buildCumulativeSeries()` (shared with `progressData`); both charts consume `progressQsos` (mode/operator-filtered raw QSOs)
 - All charts (except Progress) react dynamically to active filters
 - Charts hidden for "Not Worked" view; only show worked entries for "All Entities"
 
@@ -525,7 +543,7 @@ const isConfirmed = (qso) => {
 ```
 /src
   /components
-    DXCCAnalyzer.jsx     # Main single-file component (~2200 lines)
+    DXCCAnalyzer.jsx     # Main single-file component (~3400 lines)
     DXCCWorldMap.jsx     # Interactive DXCC World Map component (v2.8.0)
                          # Leaflet map with color-coded markers, fullscreen mode
   /utils
@@ -535,6 +553,10 @@ const isConfirmed = (qso) => {
     dxccCoordinates.js   # Geographic coordinates for 338 active DXCC entities (v2.8.0)
                          # Source: dxcc-world-map GeoJSON (amazingproducer)
                          # Exports: getCoordinates(), hasSpecificCoordinates(), CONTINENT_FALLBACKS
+    challenge.js         # DXCC Challenge band points — pure helpers, no imports
+                         # Exports: CHALLENGE_BANDS, getConfirmFlags(), matchesPlatform(),
+                         #          computeChallengeStats(), computeChallengeTimeline(), buildCumulativeSeries()
+    challenge.test.js    # Unit tests (node --test)
     mostWantedData.js    # Most Wanted DXCC rankings (GDXF data)
                          # Exports: getMostWantedData(), getDXCCPrefix(), getMostWantedRank()
     Digital.csv          # Most Wanted rankings for digital modes (340 entities)

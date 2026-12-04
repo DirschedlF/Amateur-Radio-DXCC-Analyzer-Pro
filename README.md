@@ -55,17 +55,19 @@ A high-performance, browser-based application for analyzing amateur radio logboo
 - **Confirmation Platforms** - Horizontal bar chart comparing LOTW, eQSL, QRZ, and Paper confirmations
 - **Band × Continent Heatmap** - Color-intensity grid revealing gaps in your DXCC coverage
 - **DXCC Progress Over Time** *(NEW in v2.7.0)* - Cumulative area chart showing new DXCC entities worked over time with auto-granularity (monthly/yearly); respects Mode, Operator, Band, and Continent filters; always shows full log history regardless of date filter
+- **DXCC Challenge Progress Over Time** *(NEW)* - Cumulative worked and confirmed band points over time; follows the confirmation-platform filter (e.g. "LOTW" to compare with LoTW) plus Mode, Operator, Band and Continent; always shows full log history regardless of date filter
 - **Filter-Reactive** - All charts and map update dynamically when filters are applied
 - **Collapsible** - Toggle charts on/off via "Show Charts" button
 - **Print Charts** - Dedicated button to print all charts in a 2×2 grid on a single A4 landscape page
 - **Charts in Print Report** - When charts are visible, "Print Report" includes charts as the first page before the data table
 
 ### Interactive Dashboard
-- **Real-Time Statistics** - Total QSOs, DXCC Worked, DXCC Confirmed, DXCC Missing, Confirmation Rate
+- **Real-Time Statistics** - Total QSOs, DXCC Worked, DXCC Confirmed, DXCC Missing, Confirmation Rate, DXCC Challenge
+- **DXCC Challenge** *(NEW)* - Band points counted like Logbook of the World: one point per current entity and band, 10 bands 160m–6m (60m excluded), max 3,400; shows confirmed / worked points with a per-band breakdown on hover; "confirmed" follows the confirmation-platform filter, so you can compare with LoTW ("LOTW") or see what all confirmations would give ("All", "LOTW + QSL")
 - **DXCC Missing Counter** - Shows how many active DXCC entities have not yet been worked (filter-aware)
 - **Not Worked View** - Display only the DXCC entities you haven't worked yet
 - **All Entities View** - Combined view of worked and not-worked entities for a complete DXCC overview
-- **Filter-Aware Dashboard** - All five statistics update dynamically when filters are active
+- **Filter-Aware Dashboard** - All six statistics update dynamically when filters are active
 - **Comparison Display** - Shows "of X total" with absolute unfiltered totals when filters narrow the results
 - **Results Counter** - "Showing X of Y entities" below the controls
 
@@ -355,6 +357,7 @@ Amateur Radio DXCC Analyzer Pro/
 │   ├── utils/
 │   │   ├── dxccEntities.js      # DXCC entity lookup table (ADIF 3.1.6, ~400 entities)
 │   │   │                        # Exports: lookupDXCC(), getAllActiveDXCC(), getWikipediaUrl()
+│   │   ├── challenge.js         # DXCC Challenge band points (pure helpers + unit tests in challenge.test.js)
 │   │   ├── mostWantedData.js    # Most Wanted rankings integration (GDXF data)
 │   │   ├── Digital.csv          # Most Wanted rankings for Digital modes (340 entities)
 │   │   ├── CW.csv               # Most Wanted rankings for CW (340 entities)
@@ -386,6 +389,7 @@ Amateur Radio DXCC Analyzer Pro/
 - `npm run build` - Build optimized production bundle
 - `npm run preview` - Preview production build locally
 - `npm run lint` - Run ESLint to check code quality
+- `npm test` - Run unit tests (Node's built-in test runner)
 
 ### Code Architecture
 
