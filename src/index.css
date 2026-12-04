@@ -217,8 +217,9 @@ body {
   [data-print-mode] .progress-chart-card {
     page-break-before: always;
   }
-  /* DXCC Challenge progress follows the DXCC progress chart on the same page */
-  [data-print-mode] .progress-chart-card + .progress-chart-card {
+  /* Report mode (charts 195px high): DXCC Challenge progress shares the page with the
+     DXCC progress chart. Charts-only mode (300px) keeps its own page — both won't fit. */
+  [data-print-mode="report"] .progress-chart-card + .progress-chart-card {
     page-break-before: auto;
   }
 

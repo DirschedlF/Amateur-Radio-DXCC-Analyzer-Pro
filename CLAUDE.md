@@ -393,7 +393,7 @@ Three levels of statistics:
   - `analyzeQSOs()` additionally tracks `firstQso` and `firstConfirmedDate` per entity for this chart
   - **Print fix**: `ResponsiveContainer` gets explicit `width={1040}` in print mode (instead of `"100%"`) to bypass ResizeObserver timing — Recharts SVGs have no `viewBox`, so CSS `max-width` alone cannot reliably constrain SVG dimensions before `window.print()` fires
 - **DXCC Challenge Progress Over Time**: Cumulative AreaChart with two series, worked and confirmed band points
-  - Rendered directly below DXCC Progress Over Time, same layout/print rules (`.progress-chart-card`, `width={1040}` in print); in print it shares the page with the DXCC progress chart (`.progress-chart-card + .progress-chart-card { page-break-before: auto }`)
+  - Rendered directly below DXCC Progress Over Time, same layout/print rules (`.progress-chart-card`, `width={1040}` in print); in Print Report mode it shares the page with the DXCC progress chart (`[data-print-mode="report"] .progress-chart-card + .progress-chart-card { page-break-before: auto }`); in Print Charts mode (300px charts) it gets its own page
   - Same as DXCC progress: X axis = QSO date, ignores the Date Range filter; respects Mode, Operator, Continent, Band — plus the confirmation platform
   - Confirmed point date = earliest QSO on that entity/band confirmed on the selected platform (confirmation receipt dates are not parsed)
   - Hidden for "Not Worked" view and when band filter is 60m
