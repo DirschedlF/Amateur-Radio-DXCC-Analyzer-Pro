@@ -3,6 +3,19 @@
 All notable changes to **Amateur Radio DXCC Analyzer Pro** are documented here.
 Earlier releases are described in the [GitHub Releases](https://github.com/DirschedlF/Amateur-Radio-DXCC-Analyzer-Pro/releases).
 
+## [2.10.1] - 2026-12-06
+
+### Fixed
+- **DXCC World Map coordinates** — West Malaysia (299) was keyed under the deleted GDR entity
+  (229) and appeared in central China; it now sits on the Malay Peninsula.
+- Amsterdam & St. Paul Is. (10) and Kerguelen Is. (131) each get their own position (Kerguelen
+  previously showed Amsterdam's coordinates).
+- Monaco (260) and Republic of Kosovo (522) had no coordinates and fell back to the centre of
+  Europe; all 340 active entities now have specific coordinates.
+
+### Changed
+- The DXCC World Map is now shown after the DXCC Challenge Progress Over Time chart.
+
 ## [2.10.0] - 2026-12-04
 
 ### Added
