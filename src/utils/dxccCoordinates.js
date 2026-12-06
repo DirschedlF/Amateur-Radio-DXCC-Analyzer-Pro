@@ -9,7 +9,7 @@
  *
  * Format: { dxccId: [latitude, longitude] }
  *
- * All 338 active DXCC entities included with verified coordinates.
+ * All 340 active DXCC entities included (IDs checked against dxccEntities.js).
  */
 
 // Continent fallback coordinates (used when specific entity coords not available)
@@ -32,6 +32,7 @@ const DXCC_COORDINATES = {
   6: [57.4, -153.4],  // Alaska
   7: [41.3, 20.1],  // Albania
   9: [-14.3, -169.6],  // American Samoa
+  10: [-38.3, 77.5],  // Amsterdam & St. Paul Is.
   11: [10.8, 93.4],  // Andaman & Nicobar Is.
   12: [18.4, -63.2],  // Anguilla
   13: [-80.4, -62.4],  // Antarctica
@@ -122,7 +123,7 @@ const DXCC_COORDINATES = {
   126: [54.7, 21.7],  // Kaliningrad
   129: [4.6, -59.0],  // Guyana
   130: [47.2, 65.1],  // Kazakhstan
-  131: [-38.3, 77.5],  // Amsterdam & St. Paul Is.
+  131: [-49.3, 69.5],  // Kerguelen Is.
   132: [-23.4, -57.7],  // Paraguay
   133: [-30.5, -178.5],  // Kermadec Is.
   135: [41.4, 74.0],  // Kyrgyzstan
@@ -198,7 +199,6 @@ const DXCC_COORDINATES = {
   224: [65.5, 25.8],  // Finland
   225: [40.2, 9.0],  // Sardinia
   227: [46.3, 4.2],  // France
-  229: [3.5, 102.7],  // West Malaysia
   230: [51.1, 10.6],  // Federal Republic of Germany
   232: [6.8, 47.1],  // Somalia
   233: [36.1, -5.3],  // Gibraltar
@@ -224,6 +224,7 @@ const DXCC_COORDINATES = {
   256: [32.8, -16.7],  // Madeira Is.
   257: [36.0, 14.4],  // Malta
   259: [77.9, 22.6],  // Svalbard
+  260: [43.7, 7.4],  // Monaco
   262: [38.6, 70.9],  // Tajikistan
   263: [52.2, 5.6],  // Netherlands
   265: [54.5, -6.7],  // Northern Ireland
@@ -256,6 +257,7 @@ const DXCC_COORDINATES = {
   296: [43.8, 21.0],  // Serbia
   297: [19.3, 166.6],  // Wake I.
   298: [-13.9, -177.3],  // Wallis & Futuna Is.
+  299: [3.5, 102.7],  // West Malaysia
   301: [-0.2, 174.5],  // W. Kiribati (Gilbert Is.)
   302: [24.8, -12.0],  // Western Sahara
   303: [-16.2, 150.0],  // Willis I.
@@ -362,6 +364,7 @@ const DXCC_COORDINATES = {
   519: [17.6, -63.1],  // Saba & St. Eustatius
   520: [12.2, -68.3],  // Bonaire
   521: [8.1, 30.1],  // South Sudan (Republic of)
+  522: [42.6, 20.9],  // Republic of Kosovo
 };
 
 // Import DXCC lookup to get continent for fallback
