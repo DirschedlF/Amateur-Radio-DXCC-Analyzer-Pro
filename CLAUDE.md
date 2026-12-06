@@ -381,7 +381,7 @@ Three levels of statistics:
   - Component: `DXCCWorldMap.jsx` with coordinates utility `dxccCoordinates.js`
   - Dark theme styling with `.leaflet-container-dark` and `.dxcc-marker-tooltip` classes
   - Print mode support with reduced height
-  - Rendered below chart grid, before Progress Over Time chart
+  - Rendered after the DXCC Challenge Progress Over Time chart (last chart block)
 - **DXCC Progress Over Time**: Cumulative AreaChart — DXCC entities worked (amber) and confirmed (green) over time (v2.7.0; confirmed series added later)
   - Full-width chart rendered **outside** the 2-column `.chart-section` grid (avoids Chrome `grid-column: span` + `page-break-before` rendering bug)
   - `type="linear"` (no dots, `dot={false}`) with amber (worked) and green (confirmed) fill gradients

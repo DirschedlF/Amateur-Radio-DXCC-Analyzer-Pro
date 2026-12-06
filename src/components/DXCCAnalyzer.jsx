@@ -2605,11 +2605,6 @@ function DXCCAnalyzer() {
             </div>
           )}
 
-          {/* DXCC World Map — full width map showing all entities */}
-          {showCharts && mapData && (
-            <DXCCWorldMap entities={mapData} printMode={printMode} />
-          )}
-
           {/* DXCC Progress Over Time — separate block outside the 2-column grid
               (avoids Chrome bug: grid-column spanning fails for items after page-break-before) */}
           {showCharts && progressData && (
@@ -2745,6 +2740,11 @@ function DXCCAnalyzer() {
                 </AreaChart>
               </ResponsiveContainer>
             </div>
+          )}
+
+          {/* DXCC World Map — full width map showing all entities (after the progress charts) */}
+          {showCharts && mapData && (
+            <DXCCWorldMap entities={mapData} printMode={printMode} />
           )}
 
           {/* Print-only filter summary */}
